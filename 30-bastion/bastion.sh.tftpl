@@ -1,0 +1,35 @@
+#!/bin/bash
+
+growpart /dev/nvme0n1 ${partition_number}
+lvextend -L +${extra_disk_size}G /dev/mapper/RootVG-homeVol
+xfs_growfs /home
+
+# docker stores images in /var, give it the remaining disk
+lvextend -l +100%FREE /dev/mapper/RootVG-varVol
+xfs_growfs /var
+
+sudo yum install -y yum-utils
+sudo yum-config-manager --add-repo https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo
+sudo yum -y install terraform
+
+# docker
+sudo yum-config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
+sudo yum install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+systemctl enable --now docker
+usermod -aG docker ec2-user
+
+# kubectl, 1.37 works with both 1.36 and 1.37 clusters
+curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable-1.37.txt)/bin/linux/amd64/kubectl"
+chmod 755 /usr/local/bin/kubectl
+
+# eksctl
+curl -fsSL https://github.com/eksctl-io/eksctl/releases/latest/download/eksctl_Linux_amd64.tar.gz | tar xz -C /usr/local/bin eksctl
+
+# kubens
+curl -fsSL https://github.com/ahmetb/kubectx/releases/download/v0.11.0/kubens_v0.11.0_linux_x86_64.tar.gz | tar xz -C /usr/local/bin kubens
+
+# k9s
+curl -fsSL https://github.com/derailed/k9s/releases/latest/download/k9s_Linux_amd64.tar.gz | tar xz -C /usr/local/bin k9s
+
+# helm
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
